@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Mappa — Canlı Yol Platforması</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/mappa-logo.svg" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet Map CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <!-- Mappa Styles -->
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Monochrome Black & White Google Road/Contour Map -->
+      <div id="map-canvas" class="map-canvas"></div>
+
+      <!-- Center Location Confirm Crosshair (shown when desktop has no GPS hardware) -->
+      <div id="center-calibrator" class="center-calibrator" hidden>
+        <div class="calibrator-crosshair"></div>
+        <button type="button" id="confirm-center-loc-btn" class="confirm-center-btn">
+          Buradayam ✓
+        </button>
+      </div>
+
+      <!-- Clean Top Header -->
+      <header class="top-header">
+        <div class="brand-block">
+          <button
+            type="button"
+            id="toggle-sidebar-btn"
+            class="icon-btn"
+            title="Siyahını aç/bağla"
+          >
+            ☰
+          </button>
+          <img src="./assets/mappa-logo.svg" alt="Mappa Logo" class="mappa-logo-img" />
+          <h1 class="brand-title">Mappa</h1>
+        </div>
+
+        <!-- Street & Location Search -->
+        <div class="search-box-wrapper">
+          <div class="search-input-row">
+            <span class="search-icon">🔍</span>
+            <input
+              id="place-search-input"
+              type="text"
+              class="place-search-input"
+              placeholder="Küçə, ünvan və ya məkan axtarın..."
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              id="place-search-clear"
+              class="search-clear-btn"
+              hidden
+              title="Təmizlə"
+            >
+              ✕
+            </button>
+          </div>
+          <div id="place-search-results" class="place-search-results" hidden></div>
+        </div>
+
+        <div class="header-controls">
+          <button
+            type="button"
+            id="toggle-contour-btn"
+            class="control-chip"
+            title="Qara və Ağ kontur fonunu dəyiş"
+          >
+            <span class="contrast-icon"></span>
+            <span id="toggle-contour-label" class="hide-sm">Ağ Kontur</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Instruction Banner -->
+      <div id="pick-mode-banner" class="pick-mode-banner" hidden>
+        <span id="pick-mode-text"></span>
+        <button type="button" id="cancel-pick-btn">Bağla</button>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="live-toast" class="live-toast" hidden></div>
+
+      <!-- Left Sidebar: Nearby Road Incidents -->
+      <aside id="incidents-sidebar" class="incidents-sidebar">
+        <div class="sidebar-header">
+          <div>
+            <h2>Yoldakı Problemlər</h2>
+            <span id="sidebar-count-text" class="sidebar-count">Yüklənir...</span>
+          </div>
+          <button type="button" id="close-sidebar-btn" class="icon-btn" title="Bağla">
+            ✕
+          </button>
+        </div>
+
+        <div id="filter-chips-row" class="filter-scroll-row"></div>
+        <div id="incident-list" class="incident-list"></div>
+      </aside>
+
+      <!-- Selected Incident Detail Card -->
+      <div id="incident-detail-sheet" class="incident-detail-sheet" hidden></div>
+
+      <!-- Bottom Floating Action Bar -->
+      <div class="bottom-action-dock">
+        <button
+          type="button"
+          id="recenter-gps-btn"
+          class="dock-secondary-btn"
+          title="Konumuma fokuslan"
+        >
+          <span>📍</span>
+          <span class="hide-sm">Konumum</span>
+        </button>
+
+        <button type="button" id="open-report-fab" class="primary-report-fab">
+          <span>＋</span>
+          <span>Problemi Paylaş</span>
+        </button>
+
+        <button
+          type="button"
+          id="pinpoint-loc-btn"
+          class="dock-secondary-btn"
+          title="Konumunuzu xəritədən dəqiq seçin"
+        >
+          <span>🎯</span>
+          <span class="hide-sm">Yeri Seç</span>
+        </button>
+      </div>
+
+      <!-- Report Road Problem Modal -->
+      <div id="report-modal" class="modal-backdrop" hidden>
+        <div class="modal-panel">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <h2>Yol Problemini Qeyd Et</h2>
+              <p>Seçdiyiniz problem xəritədə uyğun rəngli nöqtə kimi digər istifadəçilərə görünəcək</p>
+            </div>
+            <button type="button" id="close-report-btn" class="icon-btn" aria-label="Bağla">
+              ✕
+            </button>
+          </div>
+
+          <form id="report-form" class="report-form">
+            <div>
+              <label class="section-label">Problemin Növü (Rəng Nöqtəsi)</label>
+              <div id="report-category-grid" class="category-grid"></div>
+            </div>
+
+            <div>
+              <label class="section-label">Konum</label>
+              <div class="location-source-row">
+                <button type="button" id="loc-source-gps" class="loc-pill active">
+                  <span>📍</span>
+                  <span>Olduğum Konumda</span>
+                </button>
+                <button type="button" id="loc-source-picked" class="loc-pill">
+                  <span>🎯</span>
+                  <span>Xəritədə nöqtə seç</span>
+                </button>
+              </div>
+              <div id="report-coords-readout" class="coords-readout"></div>
+            </div>
+
+            <div>
+              <label class="section-label">Ciddilik Dərəcəsi</label>
+              <div id="report-severity-row" class="severity-row"></div>
+            </div>
+
+            <div class="form-row-two">
+              <div>
+                <label class="section-label" for="report-title-input">
+                  Qısa Başlıq (İstəyə bağlı)
+                </label>
+                <input
+                  id="report-title-input"
+                  type="text"
+                  class="text-input"
+                  placeholder="Avtoqəza baş verib"
+                  maxLength="80"
+                />
+              </div>
+
+              <div>
+                <label class="section-label" for="report-reporter-input">
+                  Adınız (İstəyə bağlı)
+                </label>
+                <input
+                  id="report-reporter-input"
+                  type="text"
+                  class="text-input"
+                  placeholder="Məs: Nurlan"
+                  maxLength="35"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="section-label" for="report-desc-input">Əlavə Qeyd</label>
+              <textarea
+                id="report-desc-input"
+                class="text-input textarea"
+                rows="2"
+                placeholder="Məsələn: Sağ zolaq bağlıdır, sürəti azaldın..."
+                maxLength="240"
+              ></textarea>
+            </div>
+
+            <div class="modal-actions">
+              <button type="button" id="cancel-report-btn" class="secondary-btn">
+                Ləğv et
+              </button>
+              <button type="submit" id="submit-report-btn" class="primary-submit-btn">
+                Paylaş
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map & Real-Time Libraries -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+
+    <!-- Connected Mappa Scripts -->
+    <script src="./js/data-store.js"></script>
+    <script src="./js/geolocation.js"></script>
+    <script src="./js/realtime.js"></script>
+    <script src="./js/map.js"></script>
+    <script src="./js/app.js"></script>
+  </body>
+</html>
